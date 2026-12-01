@@ -1,16 +1,18 @@
 import pandas as pd
 from functools import cache
 
+MALE_EXPRESSION = "data/RNAseq_z_score_adjusted_fsva_symbols_male.csv"
+FEMALE_EXPRESSION = "data/RNAseq_z_score_adjusted_fsva_symbols_female.csv"
+META_COLUMNS = {"Sample", "Age", "Experiment", "Sex"}
+
 
 @cache
 def load_expression_data():
-    male = pd.read_csv("data/RNAseq_z_score_adjustedCombat_symbols_male.csv", index_col=0)
-    female = pd.read_csv("data/RNAseq_z_score_adjustedCombat_symbols_female.csv", index_col=0)
-    return pd.concat([male, female], axis=0)
+    male = pd.read_csv(MALE_EXPRESSION, index_col=0)
+    female = pd.read_csv(FEMALE_EXPRESSION, index_col=0)
+    return pd.concat([male, female], axis=0, ignore_index=True)
 
 
 @cache
 def get_all_gene_names():
-    with open("data/RNAseq_z_score_adjustedCombat_symbols_male.csv") as f:
-        header = f.readline().strip()
-    return sorted(header.split(",")[2:])
+    return sorted(set(load_expression_data().columns) - META_COLUMNS)

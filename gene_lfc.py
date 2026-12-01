@@ -1,3 +1,4 @@
+import matplotlib.pyplot as plt
 import pandas as pd
 from shiny import ui, render
 from ploting_profiles import plot_lfc
@@ -16,9 +17,6 @@ DISPLAY_ORDER = [
     "young.vs.middle_male",
     "middle.vs.old_male",
     "young.vs.old_male",
-    "male.vs.female_young",
-    "male.vs.female_middle",
-    "male.vs.female_old",
 ]
 
 DISPLAY_LABELS = {
@@ -31,9 +29,6 @@ DISPLAY_LABELS = {
     "young.vs.middle_male": "Young vs Middle Age (Male)",
     "middle.vs.old_male": "Middle Age vs Old (Male)",
     "young.vs.old_male": "Young vs Old (Male)",
-    "male.vs.female_young": "Male vs Female (Young)",
-    "male.vs.female_middle": "Male vs Female (Middle Age)",
-    "male.vs.female_old": "Male vs Female (Old)",
 }
 
 lfc_data = pd.read_csv("data/lfc_from_dds.csv", index_col=0)
@@ -44,9 +39,28 @@ columns_to_plot = [c for c in DISPLAY_ORDER if c in lfc_data.columns]
 display_labels = [DISPLAY_LABELS.get(c, c) for c in columns_to_plot]
 
 gene_choices = {g: f"★ {g}" for g in selected_genes}
+symbol_lookup = {
+    str(symbol).upper(): str(symbol)
+    for symbol in lfc_data["Symbol"].dropna().unique()
+}
+
+
+def _not_found_figure(message):
+    fig, ax = plt.subplots(figsize=(8, 2.5))
+    ax.text(0.5, 0.5, message, ha="center", va="center")
+    ax.axis("off")
+    return fig
+
 
 gene_lfc_ui = ui.nav_panel(
     "LogFoldChange",
+    ui.markdown(
+        "Log2 fold change for the selected gene across the nine age "
+        "comparisons in the total cohort, females and males. Positive values "
+        "(blue) are up-regulated and negative values (orange) are "
+        "down-regulated; the bar length shows the absolute fold change. "
+        "You can also type a gene name that is not in the drop-down."
+    ),
     ui.input_selectize(
         "gene_lfc", 
         "Select Gene:", 
@@ -65,8 +79,14 @@ def gene_lfc_server(input, output, session):
         if not selected_gene:
             return
 
+        symbol = symbol_lookup.get(str(selected_gene).strip().upper())
+        if symbol is None:
+            return _not_found_figure(
+                f"{selected_gene} was not found in the fold-change data"
+            )
+
         fig = plot_lfc(
-            symbol=selected_gene,
+            symbol=symbol,
             candidate_genes=lfc_data,
             columns_to_plot=columns_to_plot,
             labels=display_labels,

@@ -4,8 +4,7 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import os
 import json
-from itables.widget import ITable
-from shinywidgets import render_widget, output_widget
+from shiny.render import DataTable
 
 
 BASE_DIR = "data/pers_pathways"
@@ -113,14 +112,6 @@ def _ora_png_path(db):
     return p if os.path.exists(p) else None
 
 
-# --- ITable builder ---
-
-def _it(data):
-    if data.empty:
-        return ITable(df=data, scrollY="200px")
-    return ITable(df=data, scrollY="400px", scrollX=True, paging=True, autoWidth=True)
-
-
 # --- UI ---
 
 gsea_pathways_ui = ui.nav_panel(
@@ -150,7 +141,8 @@ gsea_pathways_ui = ui.nav_panel(
                             "based on significant enriched terms from "
                             "per-sample GSEA using SHAP values as ranking."
                         ),
-                        output_widget("gsea_genes_pathways"),
+                        ui.input_text("gsea_genes_search", "", placeholder="Search...", width="300px"),
+                        ui.output_data_frame("gsea_genes_pathways"),
                     ),
                 ),
             ),
@@ -158,7 +150,8 @@ gsea_pathways_ui = ui.nav_panel(
                 "Sample Analysis",
                 ui.output_ui("gsea_sample_ui"),
                 ui.output_ui("gsea_sample_gsea_plots"),
-                output_widget("gsea_sample_lead_genes"),
+                ui.input_text("gsea_sample_lead_search", "", placeholder="Search...", width="300px"),
+                ui.output_data_frame("gsea_sample_lead_genes"),
             ),
         ),
     ),
@@ -227,22 +220,34 @@ def gsea_pathways_server(input, output, session):
         return _plot_term_frequencies(_db(), input.gsea_min_samples())
 
     @output
-    @render_widget
+    @render.data_frame
     def gsea_sample_lead_genes():
         sample = input.gsea_sample()
         if not sample:
-            return _it(pd.DataFrame({"Info": ["Select a sample above"]}))
+            return DataTable(pd.DataFrame({"Info": ["Select a sample above"]}), height="200px")
         lg = _lead_genes(_db())
         if lg.empty:
-            return _it(pd.DataFrame({"Info": ["No lead gene data available"]}))
+            return DataTable(pd.DataFrame({"Info": ["No lead gene data available"]}), height="200px")
         sub = lg[lg["Sample"] == sample][["Term", "Lead_genes"]]
         sub.columns = ["Term", "Lead Genes"]
-        return _it(sub)
+        search = input.gsea_sample_lead_search()
+        if search:
+            mask = sub.astype(str).apply(
+                lambda col: col.str.contains(search, case=False, na=False)
+            ).any(axis=1)
+            sub = sub[mask]
+        return DataTable(sub, height="400px")
 
     @output
-    @render_widget
+    @render.data_frame
     def gsea_genes_pathways():
         lg = _lead_genes(_db())
         if lg.empty:
-            return _it(pd.DataFrame({"Info": ["No lead gene data available"]}))
-        return _it(lg)
+            return DataTable(pd.DataFrame({"Info": ["No lead gene data available"]}), height="200px")
+        search = input.gsea_genes_search()
+        if search:
+            mask = lg.astype(str).apply(
+                lambda col: col.str.contains(search, case=False, na=False)
+            ).any(axis=1)
+            lg = lg[mask]
+        return DataTable(lg, height="400px")

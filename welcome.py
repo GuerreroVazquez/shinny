@@ -14,35 +14,53 @@ molecular signatures of skeletal muscle ageing.
 ## About the Study
 
 We analysed RNA-Seq data from six independent experiments comprising
-270 human muscle samples (Vastus lateralis) to identify the molecular
-mechanisms driving muscle ageing across three age groups:
-Young (18–35), Middle Age (35–65), and Old (65+).
+270 human muscle samples (*Vastus lateralis*). The final cohort contained
+91 Young (< 35 years), 42 Middle Age (35–64 years) and 137 Old (≥ 65 years)
+samples, with 45 female and 225 male samples.
+
+This app presents the Chapter 2 analysis. Batch harmonisation uses frozen
+surrogate-variable adjustment (fSVA), with preprocessing, feature selection,
+scaling and hyperparameter selection fitted on the training data and then
+applied to the held-out test set.
 
 Both linear (Ridge regression) and non-linear (CatBoost) models were
-developed to predict chronological age from gene expression profiles and
-personalised gene expression profiles.
-
-Genes selected for functional
-validation in a *C. elegans* model of ageing. The rationale for gene
-selection is detailed in the **Selected Genes** tab.
+developed to predict chronological age from gene expression profiles. These
+metrics are **not directly comparable** with the original chapter values.
 """
         ),
         ui.hr(),
-        ui.h4("Model Performance (90:10 train–test split)"),
+        ui.h4("Model Performance"),
         ui.HTML(
             """
-<div style="display:flex; gap:20px; margin:15px 0 25px 0;">
+<div style="display:flex; gap:20px; margin:15px 0 10px 0;">
   <div style="flex:1; padding:12px 18px; background:#eef7fb;
               border-left:4px solid #0072B2; border-radius:4px;">
-    <strong>CatBoost</strong> (non-linear)<br>
-    R² = 0.96 &middot; RMSE = 6.90 years
+    <strong>CatBoost 90:10</strong> (best model, n = 27)<br>
+    R² = 0.868 (95% CI 0.747–0.938) &middot; RMSE = 7.88 years
   </div>
   <div style="flex:1; padding:12px 18px; background:#fdf6ee;
               border-left:4px solid #E69F00; border-radius:4px;">
-    <strong>Ridge</strong> (linear)<br>
-    R² = 0.85 &middot; RMSE = 8.57 years
+    <strong>Ridge 90:10</strong> (n = 27)<br>
+    R² = 0.505 &middot; RMSE = 15.26 years
   </div>
 </div>
+<div style="display:flex; gap:20px; margin:0 0 25px 0;">
+  <div style="flex:1; padding:12px 18px; background:#eef7fb;
+              border-left:4px solid #0072B2; border-radius:4px;">
+    <strong>CatBoost 60:40</strong> (n = 108)<br>
+    R² = 0.662 &middot; RMSE = 12.90 years
+  </div>
+  <div style="flex:1; padding:12px 18px; background:#fdf6ee;
+              border-left:4px solid #E69F00; border-radius:4px;">
+    <strong>Ridge 60:40</strong> (n = 108)<br>
+    R² = 0.280 &middot; RMSE = 18.83 years
+  </div>
+</div>
+<p style="font-size:0.9em; color:#555;">
+The 90:10 test set contains only 27 samples and its confidence intervals are
+wide; it is reported as a secondary generalisation check and must not be used
+for model or feature selection. The 60:40 split provides 108 test samples.
+</p>
 """
         ),
         ui.h4("Using This App"),
@@ -53,14 +71,26 @@ selection is detailed in the **Selected Genes** tab.
     <tr><th style="width:25%">Tab</th><th>Description</th></tr>
   </thead>
   <tbody>
-    <tr><td>Selected Genes</td><td>Selected genes with the reason of the selection, orthologs, and tissue expression</td></tr>
-    <tr><td>LogFoldChange</td><td>Log₂ fold changes across age and sex comparisons</td></tr>
+    <tr><td>Samples</td><td>Locked-test sample metadata, predicted ages and prediction errors</td></tr>
+    <tr><td>Selected Genes</td><td>Candidate-gene evidence: DE statistics, model membership and evidence tier</td></tr>
+    <tr><td>LogFoldChange</td><td>Log₂ fold changes across the nine age and sex-stratified age comparisons</td></tr>
     <tr><td>Violin</td><td>Gene expression distributions by age group and sex</td></tr>
-    <tr><td>Catboost_Validation</td><td>Model validation results</td></tr>
-    <tr><td>SHAP</td><td>Feature importance and individual predictions (Ridge and CatBoost) and the cell type specificity of leading genes</td></tr>
+    <tr><td>Model Validation</td><td>Actual-versus-predicted age for Ridge and CatBoost at the 60:40 and 90:10 locked test sets</td></tr>
+    <tr><td>SHAP</td><td>Individual SHAP waterfall plots and top features (Ridge and CatBoost, 60:40 and 90:10)</td></tr>
   </tbody>
 </table>
 """
+        ),
+        ui.div(
+            ui.markdown(
+                """
+**Unavailable analyses.** C. elegans orthologue filtering and GO/Reactome
+enrichment could not be reproduced because the required external resources
+were unavailable; they are omitted rather than fabricated. Cell-type expression
+is shown from the external muscle atlas as descriptive data.
+"""
+            ),
+            style="font-size:0.9em; color:#555;",
         ),
     ),
 )

@@ -1,23 +1,34 @@
 from shiny import ui, render
-from itables.widget import ITable
-from shinywidgets import render_widget, output_widget
+from shiny.render import DataTable
 from analysis import Analysis
 
 samples_ui = ui.nav_panel(
     "Samples",
-    output_widget("samples_table"),
+    ui.markdown(
+        "Locked 60:40 test samples. **Sample** is the accession, **Age** the "
+        "actual age, **Status** the study subgroup, **RidgeP / CatboostP** the "
+        "predicted ages, and **Ridge_error / Catboost_error** the prediction "
+        "minus the actual age. Use the search box to filter samples."
+    ),
+    ui.input_text("samples_search", "", placeholder="Search samples...", width="300px"),
+    ui.output_data_frame("samples_table"),
 )
 
 def samples_server(input, output, session):
     @output
-    @render_widget
+    @render.data_frame
     def samples_table():
-        df = Analysis.sample_data.copy()
+        df = Analysis.sample_data().copy()
         df["Ridge_error"] = df["RidgeP"] - df["Age"]
         df["Catboost_error"] = df["CatboostP"] - df["Age"]
         cols = ["Sample", "Age", "Status", "RidgeP", "CatboostP", "Ridge_error", "Catboost_error"]
-        return ITable(
-            caption="Sample metadata, predicted ages, and prediction errors",
-            df=df[cols],
-            scrollY="400px", scrollX=True, height="600px", paging=True, autoWidth=True,
-        )
+        result = df[cols].copy()
+        numeric_cols = ["Age", "RidgeP", "CatboostP", "Ridge_error", "Catboost_error"]
+        result[numeric_cols] = result[numeric_cols].round(2)
+        search = input.samples_search()
+        if search:
+            mask = result.astype(str).apply(
+                lambda col: col.str.contains(search, case=False, na=False)
+            ).any(axis=1)
+            result = result[mask]
+        return DataTable(result, height="600px")
